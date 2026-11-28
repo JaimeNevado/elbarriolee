@@ -48,6 +48,14 @@
     "actualizado": "2026-11-28T09:34:35.266Z"
   },
   {
+    "id": "autora-anonima",
+    "autor": "Autora anónima",
+    "semblanza": "No se sabe quién es, dónde ni cuándo nació (a lo mejor ni siquiera nació y estamos leyendo una IA). \nEl caso es que estos de Barret tienen los santos bemoles de vacilar a \"to quisqui\" publicando su colección \"Catálogo a ciegas\" sin nombrar persona creadora alguna. ¿Libertad de cátedra, corte de mangas al ecosistema literario, locura de barrio sevillano? Cualquier cosa puede servir, pero la verdad es que mola.",
+    "editorial": "Club de lectura el Barrio",
+    "url": "",
+    "actualizado": "2026-11-28T17:37:22.495Z"
+  },
+  {
     "id": "azahara-palomeque",
     "autor": "Azahara Palomeque",
     "semblanza": "El Sur, 1986.  Escritora, periodista y doctora en Estudios Culturales por la Universidad de Princeton. Es autora de los poemarios American Poems (2015), En la ceniza blanca de las encías (2017), RIP (Rest in Plastic) (2019) y Currículum (2022), así como de las memorias Año 9. Crónicas catastróficas en la era Trump (2020). Es también colaboradora habitual de La Marea y El País. En Anagrama ha publicado Vivir peor que nuestros padres (2023).\n\nConsulta su propia biografía en: \n\nhttps://www.azaharapalomeque.com/biografia",
@@ -86,6 +94,14 @@
     "editorial": "Libros del Asteroide",
     "url": "https://librosdelasteroide.com/autor/carys-davies",
     "actualizado": "2026-11-28T09:30:12.215Z"
+  },
+  {
+    "id": "chris-offutt",
+    "autor": "Chris Offutt",
+    "semblanza": "Haldeman, 1958\n\nChristopher John Offutt pasó su infancia y primera juventud en Haldeman, Kentucky, una población minera de doscientos habitantes que ya no existe. Tras licenciarse en la Universidad de Morehead, recorrió los Estados Unidos a dedo y trabajó en más de cincuenta empleos. Alumno de James Salter y Frank Conroy en el curso de escritura creativa de la Universidad de Iowa, Chris Offutt debutó en 1992 con el libro de relatos Kentucky seco. Es, además, autor de otras dos colecciones de relatos, tres obras autobiográficas y seis novelas. Ha escrito guiones de las series Treme, True Blood y Weeds.",
+    "editorial": "Sajalín",
+    "url": "https://sajalineditores.com/autor/chris-offutt/",
+    "actualizado": "2026-11-28T17:38:17.199Z"
   },
   {
     "id": "colson-whitehead",
@@ -134,6 +150,14 @@
     "editorial": "Anagrama",
     "url": "https://www.anagrama-ed.es/autor/vigan-delphine-de-1296",
     "actualizado": "2026-11-28T09:30:12.215Z"
+  },
+  {
+    "id": "dincer-gucyeter",
+    "autor": "Dinçer Güçyeter",
+    "semblanza": "Nacido en 1979 en Nettetal, Alemania, es un creador de teatro, poeta y editor alemán. Dinçer creció como hijo de un dueño de un pub y de una empleada de fábrica. Consiguió su diploma de escuela secundaria en una escuela nocturna. De 1996 a 2000 completó su formación como mecánico de herramientas y mientras tanto trabajó como restaurador. En 2012, Güçyeter fundó ELIF Verlag, una pequeña y fantástica editorial centrada en la poesía. Hasta el día de hoy, Güçyeter financia su editorial como conductor de elevadores industriales a tiempo parcial. Aus Glut geschnitzt (Tallado en brasas) se publicó en 2017, y Mein Prinz, ich bin das Ghetto (Mi Príncipe, yo soy el Ghetto) en 2021. En 2022, Güçyeter recibió el premio Peter Huchel. Su novela Mi cuento de hadas alemán recibió el premio de la Feria del Libro de Leipzig en 2023. En 2024 recibirá el premio Else Lasker Schüler Preis. Es padre de dos hijos y vive en Nettetal.",
+    "editorial": "Deleste",
+    "url": "https://deleste.es/autores/dincer-gucyeter/",
+    "actualizado": "2026-11-28T17:39:15.877Z"
   },
   {
     "id": "dolores-reyes",
