@@ -219,14 +219,27 @@
     "lugar": "Almazara La Organic, Ronda",
     "fecha": "2025-02-15",
     "texto": "¿Te imaginas…\n… encontrar personas que sientan la lectura de la manera que tú la sientes?,\n¿poder hablar de ello sin filtros?, ¿en un entorno idílico y al alcance de unos pocos?, ¿debatir temas de interés de manera constructiva y enriquecedora?…\n\nTodo eso lo han encontrado hoy en @almazaralaorganic las casi 40 personas que nos han acompañado en nuestra primera Fiesta de lectura. Lectura reposada, charla cara a cara con otros lectores sobre lo que a cada uno le conmueve de la literatura, debate sobre “La pérdida de la capacidad de atención”, presentación del investigador rondeño Antonio Acedo sobre el ilustre Abbás Ibn Firnás, música ambiente que ayuda a elevar el espíritu, etc.\n\nSi sientes que no deberías perderte estos encuentros, estate atento a nuestras publicaciones porque ya mismo tendrás nuevas oportunidades.",
-    "portada": "/encuentros/primera-fiesta-de-lectura/17860566990357009.jpg",
+    "portada": "/encuentros/primera-fiesta-de-lectura/mx3ox7zx-418164.jpg",
     "medios": [
       {
         "tipo": "video",
         "src": "/encuentros/primera-fiesta-de-lectura/17860566990357009.mp4",
         "poster": "/encuentros/primera-fiesta-de-lectura/17860566990357009.jpg"
+      },
+      {
+        "tipo": "imagen",
+        "src": "/encuentros/primera-fiesta-de-lectura/mx3ox7z2-0333db.jpg"
+      },
+      {
+        "tipo": "imagen",
+        "src": "/encuentros/primera-fiesta-de-lectura/mx3ox7zx-418164.jpg"
+      },
+      {
+        "tipo": "imagen",
+        "src": "/encuentros/primera-fiesta-de-lectura/mx3ox82t-4e3e3b.jpg"
       }
-    ]
+    ],
+    "editado": "2026-11-30T19:58:06.637Z"
   },
   {
     "id": "mercedes-halfon",
