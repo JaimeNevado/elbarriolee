@@ -428,15 +428,19 @@
     "lugar": "Librería Luces, Málaga",
     "fecha": "2023-12-13",
     "texto": "Hemos tenido el inmenso placer de conocer en Librería Luces y gracias al Centro andaluz de las letras a la gran escritora argentina Agustina Bazterrica . Después de devorar sus dos últimas novelas \"Cadaver exquisito\" y \"Las indignas\", nada mejor que conocer su proceso creativo y sus anhelos como escritora. Nos queda la sensación de haber vivido un momento que será muy importante en nuestro camino como lectores.",
-    "portada": "/encuentros/agustina-bazterrica/18020884567749367.jpg",
+    "portada": "/encuentros/agustina-bazterrica/mx3p2uyp-dc75f0.jpg",
     "medios": [
       {
         "tipo": "video",
         "src": "/encuentros/agustina-bazterrica/18020884567749367.mp4",
         "poster": "/encuentros/agustina-bazterrica/18020884567749367.jpg"
+      },
+      {
+        "tipo": "imagen",
+        "src": "/encuentros/agustina-bazterrica/mx3p2uyp-dc75f0.jpg"
       }
     ],
-    "editado": "2026-11-27T22:55:55.632Z"
+    "editado": "2026-11-30T20:02:29.581Z"
   },
   {
     "id": "un-pais-para-leerlo",
