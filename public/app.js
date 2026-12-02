@@ -464,6 +464,7 @@ function renderResults(params) {
   const foundEncounters = terms.length && !filters.length
     ? encounters.filter((e) => matchesTerms(encounterHaystack(e), terms))
     : [];
+  const encounterCount = `${foundEncounters.length} ${foundEncounters.length === 1 ? 'encuentro' : 'encuentros'}`;
   const encountersHtml = foundEncounters.length ? `
     <div class="section-title"><h2>Literatura en 3D</h2><small>${foundEncounters.length} ${foundEncounters.length === 1 ? 'encuentro' : 'encuentros'}</small></div>
     <div class="grid search-grid">${foundEncounters.map((e) => encounterCard(e, rawQ)).join('')}</div>` : '';
@@ -504,11 +505,18 @@ function renderResults(params) {
   }
 
   if (agrupar) results.innerHTML = renderGroups(list, agrupar, params);
-  else results.innerHTML = renderChronological(list, params, !filters.length && !q, rawQ);
-  results.insertAdjacentHTML('beforeend', encountersHtml);
+  else if (!foundEncounters.length) results.innerHTML = renderChronological(list, params, !filters.length && !q, rawQ);
+  else {
+    // Reseñas y encuentros van en la misma rejilla: en ordenador se colocan seguidos en horizontal
+    // y solo bajan de fila cuando no caben; en móvil el título «Literatura en 3D» los separa.
+    const extra = `
+      <div class="section-title grid-break"><h2>Literatura en 3D</h2><small>${encounterCount}</small></div>
+      ${foundEncounters.map((e) => encounterCard(e, rawQ)).join('')}`;
+    results.innerHTML = renderChronological(list, params, false, rawQ, { extra, extraLabel: encounterCount });
+  }
 }
 
-function renderChronological(list, params, showFeatured, q = '') {
+function renderChronological(list, params, showFeatured, q = '', { extra = '', extraLabel = '' } = {}) {
   const pages = Math.ceil(list.length / PAGE_SIZE);
   const page = Math.min(Math.max(1, parseInt(params.get('page'), 10) || 1), pages);
   const items = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -518,9 +526,11 @@ function renderChronological(list, params, showFeatured, q = '') {
   if (featured) html += featuredCard(featured);
   if (items.length) {
     const title = showFeatured ? 'Reseñas anteriores' : `${list.length} ${list.length === 1 ? 'reseña' : 'reseñas'}`;
+    // Los encuentros encontrados se añaden a la primera página de resultados.
+    const withExtra = extra && page === 1;
     html += `
-      <div class="section-title"><h2>${title}</h2>${pages > 1 ? `<small>Página ${page} de ${pages}</small>` : ''}</div>
-      <div class="grid">${items.map((r) => card(r, q)).join('')}</div>`;
+      <div class="section-title"><h2>${title}${withExtra ? `<span class="wide-only"> y ${extraLabel}</span>` : ''}</h2>${pages > 1 ? `<small>Página ${page} de ${pages}</small>` : ''}</div>
+      <div class="grid${withExtra ? ' search-grid' : ''}">${items.map((r) => card(r, q)).join('')}${withExtra ? extra : ''}</div>`;
   }
   html += pagination(page, pages, params);
   return html;

@@ -681,3 +681,12 @@ mark.search-hit { scroll-margin: 120px; }
 }
 .search-note a { color: inherit; font-weight: 600; }
 .search-none { color: var(--muted); margin: 0 0 18px; }
+
+/* Resultados de búsqueda: en móvil, reseñas y encuentros separados por su título; en ordenador,
+   todos seguidos en horizontal y solo pasan a otra fila cuando no caben. */
+.search-grid .grid-break { grid-column: 1 / -1; margin: 12px 0 0; }
+.wide-only { display: none; }
+@media (min-width: 861px) {
+  .search-grid .grid-break { display: none; }
+  .wide-only { display: inline; }
+}
