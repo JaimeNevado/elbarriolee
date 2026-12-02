@@ -742,7 +742,9 @@ function renderEncounter(id) {
       </header>
       <div class="gallery">
         ${e.medios.map((m, i) => (m.tipo === 'video'
-    ? `<video class="gallery-item is-video" src="${esc(m.src)}" poster="${esc(m.poster)}" controls playsinline preload="none"></video>`
+    ? `<button class="gallery-item is-video" type="button" data-play="${i}" aria-label="Reproducir vídeo ${i + 1} de ${esc(e.titulo)}">${m.poster
+      ? `<img src="${esc(m.poster)}" alt="" loading="lazy">`
+      : `<video src="${esc(m.src)}#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video>`}<span class="play-icon" aria-hidden="true"></span></button>`
     : `<button class="gallery-item" type="button" data-zoom="${i}"><img src="${esc(m.src)}" alt="Foto ${i + 1} de ${esc(e.titulo)}" loading="lazy"></button>`)).join('')}
       </div>
       <div class="prose encounter-text">${e.texto.split(/\n{2,}/).map((p) => `<p>${linkify(esc(p)).replace(/\n/g, '<br>')}</p>`).join('')}</div>
@@ -753,6 +755,10 @@ function renderEncounter(id) {
       <button type="button" class="lightbox-nav prev" aria-label="Foto anterior">‹</button>
       <button type="button" class="lightbox-nav next" aria-label="Foto siguiente">›</button>
       <span class="lightbox-count" aria-live="polite"></span>
+    </dialog>
+    <dialog class="lightbox video-viewer" aria-label="Vídeo">
+      <video controls playsinline preload="auto"></video>
+      <button type="button" class="lightbox-close" aria-label="Cerrar vídeo">×</button>
     </dialog>`;
 
   app.querySelector('[data-action="delete-encounter"]')?.addEventListener('click', async () => {
@@ -764,7 +770,27 @@ function renderEncounter(id) {
     }
   });
 
-  // Visor ampliado: recorre solo las fotos de la entrada (los vídeos se ven en la propia página).
+  // Reproductor de vídeo: al pulsar una miniatura, el vídeo ocupa casi toda la pantalla
+  // (pensado sobre todo para móviles), con una ✕ arriba a la derecha y los controles normales abajo.
+  const player = app.querySelector('.video-viewer');
+  const playerVideo = player.querySelector('video');
+  app.querySelectorAll('[data-play]').forEach((btn) => btn.addEventListener('click', () => {
+    const m = e.medios[Number(btn.dataset.play)];
+    playerVideo.src = m.src;
+    if (m.poster) playerVideo.poster = m.poster; else playerVideo.removeAttribute('poster');
+    player.showModal();
+    playerVideo.play().catch(() => {});
+  }));
+  player.querySelector('.lightbox-close').addEventListener('click', () => player.close());
+  player.addEventListener('click', (ev) => { if (ev.target === player) player.close(); });
+  // Al cerrar (✕, Esc o fondo) se para el vídeo y se libera.
+  player.addEventListener('close', () => {
+    playerVideo.pause();
+    playerVideo.removeAttribute('src');
+    playerVideo.load();
+  });
+
+  // Visor ampliado: recorre solo las fotos de la entrada (los vídeos se abren en su propio reproductor).
   const dialog = app.querySelector('.lightbox');
   const big = dialog.querySelector('img');
   const count = dialog.querySelector('.lightbox-count');

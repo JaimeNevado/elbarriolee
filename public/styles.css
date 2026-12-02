@@ -160,7 +160,11 @@ main { flex: 1; outline: none; }
 .gallery-item { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); cursor: zoom-in; box-shadow: var(--shadow); }
 .gallery-item img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; transition: transform .4s ease; }
 .gallery-item:hover img { transform: scale(1.03); }
-.gallery-item.is-video { aspect-ratio: 9 / 16; object-fit: contain; background: #000; cursor: auto; }
+.gallery-item.is-video { position: relative; aspect-ratio: 9 / 16; background: #000; cursor: pointer; }
+.gallery-item.is-video img, .gallery-item.is-video video { display: block; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; pointer-events: none; }
+.play-icon { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 64px; height: 64px; border-radius: 50%; background: rgba(0, 0, 0, .55); border: 2px solid rgba(255, 255, 255, .9); transition: background .2s ease, scale .2s ease; }
+.play-icon::after { content: ""; position: absolute; top: 50%; left: 54%; translate: -50% -50%; border-style: solid; border-width: 12px 0 12px 20px; border-color: transparent transparent transparent #fff; }
+.gallery-item.is-video:hover .play-icon { background: rgba(0, 0, 0, .75); scale: 1.06; }
 .encounter-text { max-width: 720px; }
 .encounter-text a { color: var(--accent); word-break: break-all; }
 .encounter-form { max-width: 860px; }
@@ -181,6 +185,14 @@ main { flex: 1; outline: none; }
 .lightbox-nav.next { right: 16px; }
 .lightbox-count { position: absolute; top: 24px; left: 50%; translate: -50% 0; color: #fff; font-size: .9rem; opacity: .85; }
 .lightbox.single .lightbox-nav, .lightbox.single .lightbox-count { display: none; }
+/* Reproductor de vídeo a casi toda la pantalla; los controles del propio vídeo quedan abajo */
+.lightbox { height: 100dvh; }
+.video-viewer::backdrop { background: rgba(0, 0, 0, .96); }
+.video-viewer video { display: block; width: calc(100vw - 16px); height: calc(100dvh - 84px); margin-top: 52px; object-fit: contain; background: #000; border-radius: var(--radius-sm); }
+.video-viewer .lightbox-close { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); z-index: 1; }
+@media (min-width: 900px) { .video-viewer video { width: calc(100vw - 120px); height: calc(100dvh - 120px); margin-top: 0; } .video-viewer .lightbox-close { top: 16px; right: 16px; } }
+/* Con un visor abierto, la página de detrás no se desplaza */
+html:has(dialog.lightbox[open]) { overflow: hidden; }
 .stat strong { display: block; font-family: var(--serif); font-size: 1.9rem; line-height: 1; }
 .stat span { color: var(--muted); font-size: .85rem; }
 
