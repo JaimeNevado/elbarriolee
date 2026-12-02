@@ -84,6 +84,105 @@ function excerpt(text, max = 170) {
   return first.slice(0, first.lastIndexOf(' ', max)).replace(/[,;:.]$/, '') + '…';
 }
 
+// ---------- Búsqueda y resaltado ----------
+// Se busca sin tener en cuenta tildes ni mayúsculas, palabra a palabra: «garcia marquez» encuentra «García Márquez».
+const searchTerms = (q) => norm(q || '').split(/\s+/).filter(Boolean);
+const reviewHaystack = (r) => [r.titulo, r.autor, r.texto, r.nacionalidad, r.genero, r.editorial, r.ambientacion, r.idioma, ...(r.temas || [])].join(' ');
+const encounterHaystack = (e) => [e.titulo, e.lugar, e.texto].join(' ');
+const matchesTerms = (text, terms) => { const flat = norm(text); return terms.every((t) => flat.includes(t)); };
+
+// Tramos [inicio, fin) del texto original donde aparece alguno de los términos.
+function findRanges(text, terms) {
+  text = String(text ?? '');
+  if (!terms.length) return [];
+  let flat = '';
+  const map = [];
+  for (let i = 0; i < text.length; i++) {
+    const folded = text[i].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    for (const ch of folded) { flat += ch; map.push(i); }
+  }
+  const ranges = [];
+  for (const t of terms) {
+    for (let at = flat.indexOf(t); at !== -1; at = flat.indexOf(t, at + t.length)) {
+      ranges.push([map[at], map[at + t.length - 1] + 1]);
+    }
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const r of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+    else merged.push(r);
+  }
+  return merged;
+}
+
+// Texto escapado con los términos envueltos en <mark>.
+function highlight(text, terms) {
+  text = String(text ?? '');
+  let html = '';
+  let pos = 0;
+  for (const [a, b] of findRanges(text, terms)) {
+    html += esc(text.slice(pos, a)) + `<mark>${esc(text.slice(a, b))}</mark>`;
+    pos = b;
+  }
+  return html + esc(text.slice(pos));
+}
+
+// Fragmento del texto alrededor de la primera coincidencia, con los términos resaltados.
+function matchSnippet(text, terms, before = 70, after = 190) {
+  text = String(text ?? '').replace(/\s+/g, ' ');
+  const first = findRanges(text, terms)[0];
+  if (!first) return '';
+  let from = Math.max(0, first[0] - before);
+  let to = Math.min(text.length, first[1] + after);
+  if (from > 0) from = text.indexOf(' ', from) + 1 || from;
+  if (to < text.length) to = text.lastIndexOf(' ', to) > first[1] ? text.lastIndexOf(' ', to) : to;
+  return `${from > 0 ? '…' : ''}${highlight(text.slice(from, to), terms)}${to < text.length ? '…' : ''}`;
+}
+
+// En una página abierta desde la búsqueda: resalta los términos dentro de los bloques indicados
+// y lleva la vista a la primera coincidencia.
+function highlightPage(selectors, params) {
+  const q = params.get('q');
+  const terms = searchTerms(q);
+  if (!terms.length) return;
+  const marks = [];
+  app.querySelectorAll(selectors).forEach((root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const ranges = findRanges(node.nodeValue, terms);
+      const found = [];
+      for (let i = ranges.length - 1; i >= 0; i--) {
+        const [a, b] = ranges[i];
+        const hit = node.splitText(a);
+        hit.splitText(b - a);
+        const mark = document.createElement('mark');
+        mark.className = 'search-hit';
+        hit.replaceWith(mark);
+        mark.append(hit);
+        found.unshift(mark);
+      }
+      marks.push(...found);
+    }
+  });
+  const bar = document.createElement('div');
+  bar.className = 'search-note fade-in';
+  bar.innerHTML = marks.length
+    ? `<span>Resaltado: <b>${esc(q)}</b> (${marks.length} ${marks.length === 1 ? 'vez' : 'veces'})</span>
+       <a href="${homeLink(new URLSearchParams({ q }))}">← Volver a la búsqueda</a>`
+    : `<span>«${esc(q)}» no aparece en el texto de esta página.</span>
+       <a href="${homeLink(new URLSearchParams({ q }))}">← Volver a la búsqueda</a>`;
+  app.prepend(bar);
+  // route() sube al principio al terminar de pintar: se espera un instante antes de ir a la coincidencia.
+  if (marks.length) requestAnimationFrame(() => marks[0].scrollIntoView({ block: 'center' }));
+}
+
+// Enlace a una página desde la búsqueda: lleva los términos para resaltarlos allí.
+const withQuery = (link, q) => (q ? `${link}?${new URLSearchParams({ q })}` : link);
+
 function readingTime(text) {
   const words = String(text || '').split(/\s+/).length;
   return `${Math.max(1, Math.round(words / 200))} min de lectura`;
@@ -252,13 +351,13 @@ function route() {
   if (STATIC && (parts[0] === 'admin' || isAdminRoute(parts))) renderNotFound();
   else if (parts[0] === 'admin') renderLogin(params.get('volver'));
   else if (isAdminRoute(parts) && !admin) renderLogin(location.hash);
-  else if (parts[0] === 'resena' && parts[1]) renderDetail(parts[1]);
+  else if (parts[0] === 'resena' && parts[1]) renderDetail(parts[1], params);
   else if (parts[0] === 'autor' && parts[1]) renderAuthorForm(parts[1]);
   else if (parts[0] === 'aviso-legal') renderLegal();
   else if (parts[0] === 'grial') renderGrail();
   else if (parts[0] === 'literatura-3d' && parts[1] === 'nuevo') renderEncounterForm(null);
   else if (parts[0] === 'literatura-3d' && parts[1] && parts[2] === 'editar') renderEncounterForm(parts[1]);
-  else if (parts[0] === 'literatura-3d' && parts[1]) renderEncounter(parts[1]);
+  else if (parts[0] === 'literatura-3d' && parts[1]) renderEncounter(parts[1], params);
   else if (parts[0] === 'literatura-3d') renderEncounters();
   else if (parts[0] === 'nueva') renderForm(null);
   else if (parts[0] === 'editar' && parts[1]) renderForm(reviews.find((r) => r.id === parts[1]) || null, parts[1]);
@@ -303,7 +402,7 @@ function renderHome(params) {
     <div class="toolbar">
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" placeholder="Buscar por título, autor, tema, lugar…" aria-label="Buscar reseñas" value="${esc(params.get('q') || '')}">
+        <input type="search" placeholder="Buscar en reseñas y Literatura en 3D…" aria-label="Buscar en reseñas y en Literatura en 3D" value="${esc(params.get('q') || '')}">
       </label>
     </div>
     <nav class="quick-groups" aria-label="Agrupar reseñas">
@@ -351,16 +450,23 @@ function activeFilters(params) {
 }
 
 function renderResults(params) {
-  const q = norm(params.get('q') || '');
+  const rawQ = (params.get('q') || '').trim();
+  const terms = searchTerms(rawQ);
+  const q = terms.join(' ');
   const agrupar = GROUPS[params.get('agrupar')] ? params.get('agrupar') : '';
   const filters = activeFilters(params);
 
   const list = sortedReviews().filter((r) => {
     if (!filters.every(([k, v]) => matches(r, k, v))) return false;
-    if (!q) return true;
-    const haystack = [r.titulo, r.autor, r.texto, r.nacionalidad, r.genero, r.editorial, r.ambientacion, r.idioma, ...(r.temas || [])].join(' ');
-    return norm(haystack).includes(q);
+    return !terms.length || matchesTerms(reviewHaystack(r), terms);
   });
+  // La búsqueda también recorre Literatura en 3D (los filtros de reseñas no se aplican a los encuentros).
+  const foundEncounters = terms.length && !filters.length
+    ? encounters.filter((e) => matchesTerms(encounterHaystack(e), terms))
+    : [];
+  const encountersHtml = foundEncounters.length ? `
+    <div class="section-title"><h2>Literatura en 3D</h2><small>${foundEncounters.length} ${foundEncounters.length === 1 ? 'encuentro' : 'encuentros'}</small></div>
+    <div class="grid search-grid">${foundEncounters.map((e) => encounterCard(e, rawQ)).join('')}</div>` : '';
 
   const filtersEl = document.getElementById('filters');
   filtersEl.innerHTML = filters.length || q ? `
@@ -386,20 +492,23 @@ function renderResults(params) {
     return;
   }
   if (!list.length) {
-    results.innerHTML = `
+    results.innerHTML = foundEncounters.length
+      ? `<p class="search-none">Ninguna reseña coincide con lo que buscas, pero sí ${foundEncounters.length === 1 ? 'un encuentro' : `${foundEncounters.length} encuentros`} de Literatura en 3D:</p>${encountersHtml}`
+      : `
       <div class="empty fade-in">
         <h2>Sin resultados</h2>
-        <p>Ninguna reseña coincide con lo que buscas.</p>
+        <p>Ninguna reseña ni encuentro de Literatura en 3D coincide con lo que buscas.</p>
         <a class="btn" href="#/">Ver todas las reseñas</a>
       </div>`;
     return;
   }
 
   if (agrupar) results.innerHTML = renderGroups(list, agrupar, params);
-  else results.innerHTML = renderChronological(list, params, !filters.length && !q);
+  else results.innerHTML = renderChronological(list, params, !filters.length && !q, rawQ);
+  results.insertAdjacentHTML('beforeend', encountersHtml);
 }
 
-function renderChronological(list, params, showFeatured) {
+function renderChronological(list, params, showFeatured, q = '') {
   const pages = Math.ceil(list.length / PAGE_SIZE);
   const page = Math.min(Math.max(1, parseInt(params.get('page'), 10) || 1), pages);
   const items = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -411,7 +520,7 @@ function renderChronological(list, params, showFeatured) {
     const title = showFeatured ? 'Reseñas anteriores' : `${list.length} ${list.length === 1 ? 'reseña' : 'reseñas'}`;
     html += `
       <div class="section-title"><h2>${title}</h2>${pages > 1 ? `<small>Página ${page} de ${pages}</small>` : ''}</div>
-      <div class="grid">${items.map(card).join('')}</div>`;
+      <div class="grid">${items.map((r) => card(r, q)).join('')}</div>`;
   }
   html += pagination(page, pages, params);
   return html;
@@ -463,7 +572,7 @@ function renderGroups(list, key, params) {
           <h2>${esc(g.label)} <span class="count">${g.items.length}</span></h2>
           ${g.items.length > 4 ? `<a href="${showAll(g)}">Ver las ${g.items.length} →</a>` : ''}
         </div>
-        <div class="grid">${g.items.slice(0, 4).map(card).join('')}</div>
+        <div class="grid">${g.items.slice(0, 4).map((r) => card(r, params.get('q'))).join('')}</div>
       </section>`).join('')}`;
 }
 
@@ -487,20 +596,24 @@ function featuredCard(r) {
     </a>`;
 }
 
-function card(r) {
+// Con «q» (búsqueda) la tarjeta resalta los términos y enseña el fragmento del texto donde aparecen.
+function card(r, q = '') {
+  const terms = searchTerms(q);
+  const hl = (text) => (terms.length ? highlight(text, terms) : esc(text));
+  const snippet = terms.length ? matchSnippet(r.texto, terms) : '';
   return `
-    <a class="card fade-in" href="${reviewLink(r)}">
+    <a class="card fade-in${snippet ? ' is-hit' : ''}" href="${withQuery(reviewLink(r), terms.length ? q : '')}">
       <div class="card-media">${pendingBadge(`resena:${r.id}`)}<img src="${esc(r.imagen)}" alt="Imagen de la reseña de ${esc(r.titulo)}" loading="lazy"></div>
       <div class="card-body">
         <div class="meta-line">
           <span>${fmtDate(r.fecha)}</span>
           ${r.genero ? `<span class="dot"></span><span>${esc(r.genero)}</span>` : ''}
         </div>
-        <h3>${esc(r.titulo)}</h3>
-        <div class="byline">${esc(r.autor)}${r.nacionalidad ? ` · ${esc(r.nacionalidad)}` : ''}</div>
-        <p class="excerpt">${esc(excerpt(r.texto))}</p>
+        <h3>${hl(r.titulo)}</h3>
+        <div class="byline">${hl(r.autor)}${r.nacionalidad ? ` · ${hl(r.nacionalidad)}` : ''}</div>
+        <p class="excerpt">${snippet || hl(excerpt(r.texto))}</p>
         <div class="card-foot">
-          <div class="tags">${(r.temas || []).slice(0, 2).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          <div class="tags">${(r.temas || []).slice(0, 2).map((t) => `<span class="tag">${hl(t)}</span>`).join('')}</div>
           ${stars(r.valoracion)}
         </div>
       </div>
@@ -509,7 +622,7 @@ function card(r) {
 
 // ---------- Detalle ----------
 
-function renderDetail(id) {
+function renderDetail(id, params = new URLSearchParams()) {
   setActiveNav('');
   const list = sortedReviews();
   const index = list.findIndex((r) => r.id === id);
@@ -613,6 +726,8 @@ function renderDetail(id) {
     }
   });
 
+  highlightPage('.detail-head h1, .detail-head .byline, .facts, .prose, .questions, .detail-tags', params);
+
 }
 
 // Carrusel de fotos: la primera es la portada y las flechas recorren el resto.
@@ -682,14 +797,17 @@ function mediaSummary(e) {
     .filter(Boolean).join(' · ') || 'Sin fotos';
 }
 
-function encounterCard(e) {
+function encounterCard(e, q = '') {
+  const terms = searchTerms(q);
+  const hl = (text) => (terms.length ? highlight(text, terms) : esc(text));
+  const snippet = terms.length ? matchSnippet(e.texto, terms) : '';
   return `
-    <a class="card fade-in" href="${encounterLink(e)}">
+    <a class="card fade-in${snippet ? ' is-hit' : ''}" href="${withQuery(encounterLink(e), terms.length ? q : '')}">
       <div class="card-media">${pendingBadge(`encuentro:${e.id}`)}<img src="${esc(e.portada || 'img/logo.jpg')}" alt="${esc(e.titulo)}" loading="lazy"></div>
       <div class="card-body">
-        <div class="meta-line"><span>${fmtDate(e.fecha)}</span><span class="dot"></span><span>${esc(e.lugar)}</span></div>
-        <h3>${esc(e.titulo)}</h3>
-        <p class="excerpt">${esc(excerpt(e.texto))}</p>
+        <div class="meta-line">${terms.length ? '<span class="tag">Literatura en 3D</span><span class="dot"></span>' : ''}<span>${fmtDate(e.fecha)}</span><span class="dot"></span><span>${hl(e.lugar)}</span></div>
+        <h3>${hl(e.titulo)}</h3>
+        <p class="excerpt">${snippet || hl(excerpt(e.texto))}</p>
         <div class="card-foot"><span>${mediaSummary(e)}</span></div>
       </div>
     </a>`;
@@ -713,7 +831,7 @@ function renderEncounters() {
     : '<div class="empty"><h2>Todavía no hay encuentros</h2></div>'}`;
 }
 
-function renderEncounter(id) {
+function renderEncounter(id, params = new URLSearchParams()) {
   setActiveNav('');
   const index = encounters.findIndex((e) => e.id === id);
   const e = encounters[index];
@@ -769,6 +887,8 @@ function renderEncounter(id) {
       toast(err.message, true);
     }
   });
+
+  highlightPage('.detail-head h1, .detail-head .meta-line, .encounter-text', params);
 
   // Reproductor de vídeo: al pulsar una miniatura, el vídeo ocupa casi toda la pantalla
   // (pensado sobre todo para móviles), con una ✕ arriba a la derecha y los controles normales abajo.

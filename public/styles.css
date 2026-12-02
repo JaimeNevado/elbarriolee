@@ -669,3 +669,15 @@ button.pill { font: inherit; font-size: .88rem; }
 .legal-page .prose li { margin: 6px 0; text-align: left; }
 .footer-legal { font-size: .85rem; color: rgba(255, 255, 255, .7) !important; text-decoration: none; }
 .footer-legal:hover { color: #fff !important; text-decoration: underline; }
+
+/* ---------- Búsqueda: resaltado de coincidencias ---------- */
+mark { background: #ffe38a; color: #17150f; border-radius: 3px; padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.card.is-hit .excerpt { -webkit-line-clamp: 5; line-clamp: 5; }
+mark.search-hit { scroll-margin: 120px; }
+.search-note {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  margin-bottom: 18px; padding: 10px 16px; border-radius: var(--radius-sm);
+  background: #fff4cc; color: #17150f; border: 1px solid #f0d77a; font-size: .95rem;
+}
+.search-note a { color: inherit; font-weight: 600; }
+.search-none { color: var(--muted); margin: 0 0 18px; }
