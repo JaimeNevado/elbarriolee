@@ -1,4 +1,7 @@
 # Publica la web en GitHub Pages cada vez que se sube un cambio a main.
+# Dos trabajos separados (preparar y publicar), como en la plantilla oficial de GitHub:
+# publicar en el mismo trabajo que sube el paquete falla a veces con
+# «No artifacts named github-pages» porque GitHub aún no lo ha registrado.
 name: Publicar web
 
 on:
@@ -16,11 +19,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publicar:
+  preparar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,5 +31,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  publicar:
+    needs: preparar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
