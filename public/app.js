@@ -35,6 +35,9 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const norm = (value) => String(value).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const today = () => new Date().toISOString().slice(0, 10);
 const INSTAGRAM_PROFILE = 'https://www.instagram.com/elbarriolee/';
+// Vídeos de las reseñas: GitHub no admite archivos de más de 100 MB (igual que en el servidor).
+const REVIEW_VIDEO_MB = 95;
+const REVIEW_VIDEOS_MAX = 10;
 const reviewLink = (r) => `#/resena/${encodeURIComponent(r.id)}`;
 
 function starsLabel(n) {
@@ -661,6 +664,11 @@ function renderDetail(id, params = new URLSearchParams()) {
     <article class="detail fade-in">
       <div class="detail-media">
         ${carousel([r.imagen, ...(r.galeria || [])], `la reseña de ${r.titulo}`)}
+        ${(r.videos || []).length ? `
+        <section class="review-videos" aria-label="Vídeos de la reseña">
+          <h3>${r.videos.length === 1 ? 'Vídeo' : 'Vídeos'}</h3>
+          <div class="video-strip">${r.videos.map((v, i) => videoThumb(v, i, r.titulo)).join('')}</div>
+        </section>` : ''}
         ${admin ? `
         <div class="actions">
           <a class="btn btn-sm" href="#/editar/${encodeURIComponent(r.id)}">Editar</a>
@@ -717,10 +725,12 @@ function renderDetail(id, params = new URLSearchParams()) {
       </div>
       ${sequenceBlock('← Reseñas anteriores', 'Publicadas justo antes de esta', older, 'Esta es la primera reseña publicada.')}
       ${sequenceBlock('Reseñas posteriores →', 'Publicadas justo después de esta', newer, 'Esta es la reseña más reciente.')}
-    </section>`;
+    </section>
+    ${VIDEO_PLAYER}`;
 
   bindStarClear(app);
   bindCarousel(app.querySelector('.carousel'));
+  bindVideoPlayer(r.videos || []);
 
   app.querySelector('[data-action="to-opinions"]').addEventListener('click', (e) => {
     e.preventDefault();
@@ -870,9 +880,7 @@ function renderEncounter(id, params = new URLSearchParams()) {
       </header>
       <div class="gallery">
         ${e.medios.map((m, i) => (m.tipo === 'video'
-    ? `<button class="gallery-item is-video" type="button" data-play="${i}" aria-label="Reproducir vídeo ${i + 1} de ${esc(e.titulo)}">${m.poster
-      ? `<img src="${esc(m.poster)}" alt="" loading="lazy">`
-      : `<video src="${esc(m.src)}#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video>`}<span class="play-icon" aria-hidden="true"></span></button>`
+    ? videoThumb(m, i, e.titulo)
     : `<button class="gallery-item" type="button" data-zoom="${i}"><img src="${esc(m.src)}" alt="Foto ${i + 1} de ${esc(e.titulo)}" loading="lazy"></button>`)).join('')}
       </div>
       <div class="prose encounter-text">${e.texto.split(/\n{2,}/).map((p) => `<p>${linkify(esc(p)).replace(/\n/g, '<br>')}</p>`).join('')}</div>
@@ -884,10 +892,7 @@ function renderEncounter(id, params = new URLSearchParams()) {
       <button type="button" class="lightbox-nav next" aria-label="Foto siguiente">›</button>
       <span class="lightbox-count" aria-live="polite"></span>
     </dialog>
-    <dialog class="lightbox video-viewer" aria-label="Vídeo">
-      <video controls playsinline preload="auto"></video>
-      <button type="button" class="lightbox-close" aria-label="Cerrar vídeo">×</button>
-    </dialog>`;
+    ${VIDEO_PLAYER}`;
 
   app.querySelector('[data-action="delete-encounter"]')?.addEventListener('click', async () => {
     try {
@@ -900,25 +905,7 @@ function renderEncounter(id, params = new URLSearchParams()) {
 
   highlightPage('.detail-head h1, .detail-head .meta-line, .encounter-text', params);
 
-  // Reproductor de vídeo: al pulsar una miniatura, el vídeo ocupa casi toda la pantalla
-  // (pensado sobre todo para móviles), con una ✕ arriba a la derecha y los controles normales abajo.
-  const player = app.querySelector('.video-viewer');
-  const playerVideo = player.querySelector('video');
-  app.querySelectorAll('[data-play]').forEach((btn) => btn.addEventListener('click', () => {
-    const m = e.medios[Number(btn.dataset.play)];
-    playerVideo.src = m.src;
-    if (m.poster) playerVideo.poster = m.poster; else playerVideo.removeAttribute('poster');
-    player.showModal();
-    playerVideo.play().catch(() => {});
-  }));
-  player.querySelector('.lightbox-close').addEventListener('click', () => player.close());
-  player.addEventListener('click', (ev) => { if (ev.target === player) player.close(); });
-  // Al cerrar (✕, Esc o fondo) se para el vídeo y se libera.
-  player.addEventListener('close', () => {
-    playerVideo.pause();
-    playerVideo.removeAttribute('src');
-    playerVideo.load();
-  });
+  bindVideoPlayer(e.medios);
 
   // Visor ampliado: recorre solo las fotos de la entrada (los vídeos se abren en su propio reproductor).
   const dialog = app.querySelector('.lightbox');
@@ -1135,6 +1122,43 @@ function renderEncounterForm(id) {
 
 const coverOf = (m) => (m.tipo === 'video' ? m.poster : m.src);
 
+// ---------- Vídeos (encuentros y reseñas) ----------
+// Miniatura con botón de play; al pulsarla, el vídeo se abre en el reproductor a casi toda la pantalla.
+function videoThumb(v, i, title) {
+  return `<button class="gallery-item is-video" type="button" data-play="${i}" aria-label="Reproducir vídeo ${i + 1} de ${esc(title)}">${v.poster
+    ? `<img src="${esc(v.poster)}" alt="" loading="lazy">`
+    : `<video src="${esc(v.src)}#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video>`}<span class="play-icon" aria-hidden="true"></span></button>`;
+}
+
+const VIDEO_PLAYER = `
+  <dialog class="lightbox video-viewer" aria-label="Vídeo">
+    <video controls playsinline preload="auto"></video>
+    <button type="button" class="lightbox-close" aria-label="Cerrar vídeo">×</button>
+  </dialog>`;
+
+// Reproductor (pensado sobre todo para móviles): ✕ arriba a la derecha y los controles normales abajo.
+// «list» es la lista a la que apuntan los data-play de las miniaturas.
+function bindVideoPlayer(list) {
+  const player = app.querySelector('.video-viewer');
+  if (!player) return;
+  const playerVideo = player.querySelector('video');
+  app.querySelectorAll('[data-play]').forEach((btn) => btn.addEventListener('click', () => {
+    const v = list[Number(btn.dataset.play)];
+    playerVideo.src = v.src;
+    if (v.poster) playerVideo.poster = v.poster; else playerVideo.removeAttribute('poster');
+    player.showModal();
+    playerVideo.play().catch(() => {});
+  }));
+  player.querySelector('.lightbox-close').addEventListener('click', () => player.close());
+  player.addEventListener('click', (ev) => { if (ev.target === player) player.close(); });
+  // Al cerrar (✕, Esc o fondo) se para el vídeo y se libera.
+  player.addEventListener('close', () => {
+    playerVideo.pause();
+    playerVideo.removeAttribute('src');
+    playerVideo.load();
+  });
+}
+
 // Algunos navegadores no informan del tipo de los .mov; se deduce por la extensión.
 function mediaType(file) {
   if (/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime))$/.test(file.type)) return file.type;
@@ -1257,6 +1281,8 @@ function renderForm(existing, missingId) {
   // Portada y galería: cada foto es una que ya tiene la reseña ({ src }) o una nueva ({ data }).
   let cover = r.imagen ? { src: r.imagen } : null;
   let gallery = (r.galeria || []).map((src) => ({ src }));
+  // Vídeos: los que ya tiene la reseña ({ src, poster }) o nuevos pendientes de subir ({ file }).
+  let videos = (r.videos || []).map((v) => ({ ...v, preview: v.poster }));
 
   const datalist = (key) => `<datalist id="dl-${key}">${distinct(key).map((d) => `<option value="${esc(d.label)}">`).join('')}</datalist>`;
   const input = (name, label, opts = {}) => `
@@ -1289,6 +1315,15 @@ function renderForm(existing, missingId) {
               <input type="file" accept="image/*" multiple aria-label="Añadir fotos a la galería">
               <strong>Añadir fotos</strong>
               <span>Arrástralas aquí o haz clic. Puedes elegir varias a la vez.</span>
+            </label>
+          </div>
+          <div class="review-gallery review-videos-field">
+            <span class="label">Vídeos <span class="hint">Salen debajo de las fotos</span></span>
+            <div class="gallery-manager video-manager"></div>
+            <label class="media-drop">
+              <input type="file" accept="video/mp4,video/webm,video/quicktime,.mov,.mp4" multiple aria-label="Añadir vídeos a la reseña">
+              <strong>Añadir vídeos</strong>
+              <span>Arrástralos aquí o haz clic. MP4 o MOV, hasta ${REVIEW_VIDEO_MB} MB cada uno.</span>
             </label>
           </div>
         </div>
@@ -1496,6 +1531,71 @@ function renderForm(existing, missingId) {
     drawGallery();
   });
 
+  // --- Vídeos ---
+  const videoBox = form.querySelector('.video-manager');
+  const videoDrop = form.querySelector('.review-videos-field .media-drop');
+  const videoInput = videoDrop.querySelector('input');
+  const drawVideos = () => {
+    videoBox.innerHTML = videos.length ? videos.map((v, i) => `
+      <div class="media-tile">
+        ${v.preview ? `<img class="media-thumb" src="${esc(v.preview)}" alt="Vídeo ${i + 1}">` : '<span class="media-noimg">Vídeo</span>'}
+        <span class="media-badge">▶ Vídeo</span>
+        ${v.file ? '<span class="media-badge is-new">Nuevo</span>' : ''}
+        <button type="button" class="media-remove" data-remove="${i}" aria-label="Quitar vídeo" title="Quitar">×</button>
+        <span class="media-tools">
+          <button type="button" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Mover a la izquierda" title="Mover a la izquierda">‹</button>
+          <button type="button" data-move="${i}" data-dir="1" ${i === videos.length - 1 ? 'disabled' : ''} aria-label="Mover a la derecha" title="Mover a la derecha">›</button>
+        </span>
+      </div>`).join('') : '<p class="media-empty">Sin vídeos. Añade aquí los que quieras mostrar en la reseña.</p>';
+  };
+  drawVideos();
+  const addVideos = async (files) => {
+    for (const file of files) {
+      const type = mediaType(file);
+      if (!type.startsWith('video/')) {
+        toast(`«${file.name}» no es un vídeo compatible (MP4, MOV o WebM)`, true);
+        continue;
+      }
+      if (file.size > REVIEW_VIDEO_MB * 1024 * 1024) {
+        toast(`«${file.name}» pesa ${Math.round(file.size / 1048576)} MB; el máximo es ${REVIEW_VIDEO_MB} MB`, true);
+        continue;
+      }
+      if (videos.length >= REVIEW_VIDEOS_MAX) {
+        toast(`Como mucho ${REVIEW_VIDEOS_MAX} vídeos por reseña`, true);
+        break;
+      }
+      const v = { file, type };
+      v.posterBlob = await videoPoster(file).catch(() => null);
+      v.preview = v.posterBlob ? URL.createObjectURL(v.posterBlob) : '';
+      videos.push(v);
+      drawVideos();
+    }
+  };
+  videoInput.addEventListener('change', () => {
+    addVideos([...videoInput.files]);
+    videoInput.value = '';
+  });
+  ['dragenter', 'dragover'].forEach((n) => videoDrop.addEventListener(n, (ev) => { ev.preventDefault(); videoDrop.classList.add('is-over'); }));
+  ['dragleave', 'drop'].forEach((n) => videoDrop.addEventListener(n, () => videoDrop.classList.remove('is-over')));
+  videoDrop.addEventListener('drop', (ev) => {
+    ev.preventDefault();
+    addVideos([...ev.dataTransfer.files]);
+  });
+  videoBox.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.remove) {
+      const [v] = videos.splice(Number(btn.dataset.remove), 1);
+      if (v.file && v.preview) URL.revokeObjectURL(v.preview);
+    }
+    if (btn.dataset.move) {
+      const i = Number(btn.dataset.move);
+      const j = i + Number(btn.dataset.dir);
+      [videos[i], videos[j]] = [videos[j], videos[i]];
+    }
+    drawVideos();
+  });
+
   // --- Autorrelleno de título y autor desde el texto pegado ---
   const texto = form.querySelector('#f-texto');
   const autofill = () => {
@@ -1551,21 +1651,45 @@ function renderForm(existing, missingId) {
     }
     payload.imagen = cover.data || cover.src;
     payload.galeria = gallery.map((photo) => photo.data || photo.src);
+    payload.videos = videos.filter((v) => !v.file).map((v) => v.src);
 
     const button = form.querySelector('[type="submit"]');
     button.disabled = true;
     button.textContent = gallery.some((p) => p.data) || cover.data ? 'Subiendo fotos…' : 'Guardando…';
+    const pending = videos.filter((v) => v.file);
+    let saved = null;
     try {
-      const saved = existing
+      saved = existing
         ? await api('PUT', `/api/resenas/${encodeURIComponent(existing.id)}`, payload)
         : await api('POST', '/api/resenas', payload);
+      // Los vídeos van uno a uno, después del texto y las fotos, con su carátula.
+      const base = `/api/resenas/${encodeURIComponent(saved.id)}/videos`;
+      for (const [i, v] of pending.entries()) {
+        button.textContent = `Subiendo vídeo ${i + 1} de ${pending.length}…`;
+        const uploaded = await uploadFile(base, v.file.slice(0, v.file.size, v.type));
+        if (v.posterBlob) Object.assign(uploaded, await uploadFile(`${base}?para=${encodeURIComponent(uploaded.src)}`, v.posterBlob));
+        Object.assign(v, uploaded, { file: null });
+      }
+      // Los nuevos se añaden al final: si se han colocado entre los anteriores, se guarda el orden elegido.
+      const order = videos.map((v) => v.src);
+      if (pending.length && JSON.stringify(order) !== JSON.stringify([...payload.videos, ...pending.map((v) => v.src)])) {
+        saved = await api('PUT', `/api/resenas/${encodeURIComponent(saved.id)}`, { ...payload, imagen: saved.imagen, galeria: saved.galeria, videos: order });
+      }
+      pending.forEach((v) => { if (v.preview && v.preview.startsWith('blob:')) URL.revokeObjectURL(v.preview); });
       await loadReviews();
       toast(existing ? 'Cambios guardados' : '¡Reseña publicada!');
       location.hash = reviewLink(saved);
     } catch (err) {
-      toast(err.message, true);
       button.disabled = false;
       button.textContent = existing ? 'Guardar cambios' : 'Publicar reseña';
+      if (saved && !existing) {
+        // La reseña ya está guardada: se sigue desde la edición para no duplicarla.
+        await loadReviews();
+        toast(`Se guardó la reseña, pero falló la subida de un vídeo: ${err.message}`, true);
+        location.hash = `#/editar/${encodeURIComponent(saved.id)}`;
+        return;
+      }
+      toast(err.message, true);
     }
   });
 }

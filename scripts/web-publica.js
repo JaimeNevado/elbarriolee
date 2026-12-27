@@ -21,6 +21,7 @@ fs.mkdirSync(path.join(OUT, 'datos'));
 
 const reviews = readJson('resenas.json').map(({ opiniones, ...r }) => ({
   ...r, imagen: relative(r.imagen), galeria: (r.galeria || []).map(relative),
+  videos: (r.videos || []).map((v) => ({ ...v, src: relative(v.src), poster: relative(v.poster) })),
 }));
 const encounters = readJson('encuentros.json').map((e) => ({
   ...e, portada: relative(e.portada), medios: e.medios.map((m) => ({ ...m, src: relative(m.src), poster: relative(m.poster) })),

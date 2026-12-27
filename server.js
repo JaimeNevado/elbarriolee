@@ -56,6 +56,9 @@ const IMAGE_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.w
 const VIDEO_EXT = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
 const MAX_IMAGE_UPLOAD = 20 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD = 400 * 1024 * 1024;
+// Los vídeos de las reseñas se suben a GitHub con la web, y GitHub no admite archivos de más de 100 MB.
+const MAX_REVIEW_VIDEO = 95 * 1024 * 1024;
+const MAX_REVIEW_VIDEOS = 10;
 
 // ---------- Almacenamiento ----------
 
@@ -140,6 +143,10 @@ async function resolveReviewImages(body, id, item) {
     throw err;
   }
 }
+
+// Todos los archivos de una reseña: portada, galería y vídeos con sus carátulas.
+const reviewFiles = (r) => [r.imagen, ...(r.galeria || []), ...(r.videos || []).flatMap((v) => [v.src, v.poster])]
+  .filter((url) => typeof url === 'string' && url.startsWith('/imagenes/'));
 
 async function removeImage(url) {
   if (!url || !url.startsWith('/imagenes/')) return;
@@ -551,7 +558,7 @@ const CONTENT = {
     load: () => loadReviews(),
     path: () => DB_FILE,
     labels: { nuevo: 'Nueva reseña', editado: 'Reseña editada', eliminado: 'Reseña eliminada' },
-    media: (r) => [r.imagen, ...(r.galeria || [])].filter(Boolean).map((url) => path.join(IMAGES_DIR, url.slice('/imagenes/'.length))),
+    media: (r) => reviewFiles(r).map((url) => path.join(IMAGES_DIR, url.slice('/imagenes/'.length))),
     folder: (id) => path.join(IMAGES_DIR, id),
     sort: () => {},
   },
@@ -826,7 +833,7 @@ async function handleApi(req, res, parts) {
       const newId = `${slugify(review.titulo)}-${crypto.randomBytes(3).toString('hex')}`;
       const { imagen, galeria } = await resolveReviewImages(body, newId, null);
       const created = await mutate((list) => {
-        const item = { id: newId, ...review, imagen, galeria, opiniones: [], creado: new Date().toISOString() };
+        const item = { id: newId, ...review, imagen, galeria, videos: [], opiniones: [], creado: new Date().toISOString() };
         list.push(item);
         return item;
       });
@@ -850,9 +857,14 @@ async function handleApi(req, res, parts) {
       const updated = await mutate((list) => {
         const item = list.find((r) => r.id === id);
         if (!item) throw httpError(404, 'Reseña no encontrada.');
-        const before = [item.imagen, ...(item.galeria || [])];
-        Object.assign(item, review, { imagen, galeria, editado: new Date().toISOString() });
-        unused = before.filter((url) => url !== imagen && !galeria.includes(url));
+        const before = reviewFiles(item);
+        // body.videos: direcciones de los vídeos que se quedan, en su orden (los nuevos se suben después).
+        const videos = Array.isArray(body.videos)
+          ? body.videos.map((src) => (item.videos || []).find((v) => v.src === src)).filter(Boolean)
+          : item.videos || [];
+        Object.assign(item, review, { imagen, galeria, videos: [...new Set(videos)], editado: new Date().toISOString() });
+        const kept = new Set(reviewFiles(item));
+        unused = before.filter((url) => !kept.has(url));
         return item;
       }).catch(async (err) => {
         for (const url of saved) await removeImage(url);
@@ -868,11 +880,51 @@ async function handleApi(req, res, parts) {
         if (index === -1) throw httpError(404, 'Reseña no encontrada.');
         return list.splice(index, 1)[0];
       });
-      await removeImage(removed.imagen);
-      for (const url of removed.galeria || []) await removeImage(url);
+      for (const url of reviewFiles(removed)) await removeImage(url);
       return send(res, 200, { ok: true });
     }
     throw httpError(405, 'Método no permitido.');
+  }
+
+  // Subida de un vídeo de la reseña: el cuerpo es el archivo. Con ?para=<vídeo>, una imagen que es su carátula.
+  if (sub === 'videos' && req.method === 'POST' && !subId) {
+    const type = String(req.headers['content-type'] || '').split(';')[0].trim();
+    const para = new URL(req.url, 'http://x').searchParams.get('para');
+    if (para ? !IMAGE_EXT[type] : !VIDEO_EXT[type]) {
+      throw httpError(415, para ? 'La carátula de un vídeo debe ser una imagen.' : 'Solo se admiten vídeos MP4, WebM o MOV.');
+    }
+    const current = (await loadReviews()).find((r) => r.id === id);
+    if (!current) throw httpError(404, 'Reseña no encontrada.');
+    if (para && !(current.videos || []).some((v) => v.src === para)) throw httpError(404, 'Vídeo no encontrado.');
+    if (!para && (current.videos || []).length >= MAX_REVIEW_VIDEOS) throw httpError(400, `Como mucho ${MAX_REVIEW_VIDEOS} vídeos por reseña.`);
+
+    const dir = path.join(IMAGES_DIR, id);
+    await fsp.mkdir(dir, { recursive: true });
+    const name = `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}${VIDEO_EXT[type] || IMAGE_EXT[type]}`;
+    await receiveFile(req, path.join(dir, name), para ? MAX_IMAGE_UPLOAD : MAX_REVIEW_VIDEO);
+    const url = `/imagenes/${id}/${name}`;
+
+    let oldPoster = null;
+    const video = await mutate((list) => {
+      const item = list.find((r) => r.id === id);
+      if (!item) throw httpError(404, 'Reseña no encontrada.');
+      item.videos = item.videos || [];
+      if (para) {
+        const target = item.videos.find((v) => v.src === para);
+        if (!target) throw httpError(404, 'Vídeo no encontrado.');
+        oldPoster = target.poster;
+        target.poster = url;
+        return target;
+      }
+      const added = { src: url };
+      item.videos.push(added);
+      return added;
+    }).catch(async (err) => {
+      await fsp.unlink(path.join(dir, name)).catch(() => {});
+      throw err;
+    });
+    if (oldPoster) await removeImage(oldPoster);
+    return send(res, 201, video);
   }
 
   if (sub === 'opiniones') {

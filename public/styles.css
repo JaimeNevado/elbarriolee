@@ -690,3 +690,14 @@ mark.search-hit { scroll-margin: 120px; }
   .search-grid .grid-break { display: none; }
   .wide-only { display: inline; }
 }
+
+/* Vídeos de una reseña: debajo del carrusel de fotos */
+.review-videos { margin-top: 18px; }
+.review-videos h3 { margin: 0 0 10px; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-family: var(--sans); font-weight: 600; }
+.video-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.video-strip .gallery-item.is-video { border-radius: var(--radius-sm); }
+.video-strip .play-icon { width: 48px; height: 48px; }
+.video-strip .play-icon::after { border-width: 9px 0 9px 15px; }
+.review-videos-field { margin-top: 18px; }
+.video-manager .media-badge:not(.is-new) { left: 50%; top: 50%; bottom: auto; translate: -50% -50%; }
+.video-manager .media-noimg { aspect-ratio: 4 / 5; border-radius: var(--radius-sm); background: #000; color: #fff; }
